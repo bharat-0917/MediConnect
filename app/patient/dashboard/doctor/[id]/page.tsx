@@ -217,7 +217,7 @@ function DoctorProfileContent() {
                   </div>
                   <div>
                     <span className="text-stone-500 block mb-1">Consultation Fee:</span>
-                    <span className="text-[#042618] font-extrabold text-lg">${doctor?.consultationFee}</span>
+                    <span className="text-[#042618] font-extrabold text-lg">₹{doctor?.consultationFee}</span>
                   </div>
                 </div>
               </div>

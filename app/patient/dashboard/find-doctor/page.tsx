@@ -135,7 +135,7 @@ function FindDoctorContent() {
                       </p>
                     </div>
                     <span className="text-xs font-bold text-[#042618] bg-[#E0F2E7] px-3 py-1.5 rounded-xl shrink-0 border border-[#C1E5D0]">
-                      ${doc.consultationFee} / session
+                      ₹{doc.consultationFee} / session
                     </span>
                   </div>
 

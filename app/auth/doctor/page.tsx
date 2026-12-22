@@ -339,7 +339,7 @@ export default function DoctorAuthPage() {
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-2">
-                Consultation Fee ($ / ₹)
+                Consultation Fee (₹)
               </label>
               <input
                 type="number"

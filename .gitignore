@@ -40,3 +40,6 @@ prisma/dev.db-journal
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local temp workspace and report drafts
+/1.tempo/

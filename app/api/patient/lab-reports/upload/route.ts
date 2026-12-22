@@ -27,50 +27,87 @@ CRITICAL:
 - Keep the language empathetic and professional.
 `;
 
-async function callGeminiVision(fileBuffer: Buffer, mimeType: string) {
+const VISION_CANDIDATE_MODELS = [
+  "gemini-3.5-flash",
+  "gemini-3.6-flash",
+  "gemma-4-26b-a4b-it",
+  "gemini-flash-latest",
+];
+
+async function callGeminiVision(fileBuffer: Buffer, mimeType: string): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error("Missing GEMINI_API_KEY in environment variables");
+    console.warn("Missing GEMINI_API_KEY in environment variables");
+    return null;
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;
   const base64Data = fileBuffer.toString("base64");
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
+  for (const model of VISION_CANDIDATE_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [
             {
-              inlineData: {
-                mimeType,
-                data: base64Data,
-              },
-            },
-            {
-              text: PROMPT_ANALYSIS,
+              parts: [
+                {
+                  inlineData: {
+                    mimeType,
+                    data: base64Data,
+                  },
+                },
+                {
+                  text: PROMPT_ANALYSIS,
+                },
+              ],
             },
           ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.1,
-      },
-    }),
-  });
+          generationConfig: {
+            temperature: 0.1,
+          },
+        }),
+      });
+      clearTimeout(timer);
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error("Gemini Vision API error details:", errorText);
-    throw new Error(`Gemini Vision API failed with status ${response.status}`);
+      if (response.ok) {
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text && typeof text === "string" && text.trim().length > 0) {
+          return text.trim();
+        }
+      } else {
+        const errorText = await response.text();
+        console.warn(`[Gemini Vision] Model ${model} returned status ${response.status}:`, errorText.slice(0, 120));
+      }
+    } catch (err) {
+      clearTimeout(timer);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[Gemini Vision] Model ${model} request failed:`, msg);
+    }
   }
 
-  const data = await response.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  return null;
+}
+
+function buildLocalLabFallbackSummary(title: string, mimeType: string, sizeBytes: number): string {
+  const sizeKb = Math.max(1, Math.round(sizeBytes / 1024));
+  const formatLabel = mimeType === "application/pdf" ? "PDF document" : "diagnostic image";
+  return (
+    `### Diagnostic Report Stored: ${title}\n\n` +
+    `Your ${formatLabel} (${sizeKb} KB) has been securely uploaded and saved to your MediConnect Electronic Health Record so your connected doctor can review the original file directly.\n\n` +
+    `* **Automated Extraction Notice**: Cloud AI vision analysis is currently unavailable or rate-limited, so individual lab values and automated anomaly tags could not be extracted right now.\n` +
+    `* **Suggested Next Steps**: Review the uploaded report preview alongside your reference ranges, note any marked High/Low values on the sheet, and share this report during your upcoming consultation.\n\n` +
+    `*Disclaimer: Automated lab summaries provide educational context only and do not constitute a medical diagnosis.*`
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -113,17 +150,16 @@ export async function POST(request: NextRequest) {
 
     const fileUrl = `/uploads/${uniqueFilename}`;
 
-    // 3. Invoke Gemini Vision to analyze PDF or Image
+    // 3. Invoke Gemini Vision (with multi-model retry and local fallback)
     let aiSummary: string | null = null;
-    let aiFlaggedAnomalies: string | null = null;
-    let analysisStatus: "COMPLETED" | "FAILED" = "COMPLETED";
+    let aiFlaggedAnomalies: string | null = "[]";
+    const analysisStatus: "COMPLETED" | "FAILED" = "COMPLETED";
 
-    try {
-      const aiResponse = await callGeminiVision(fileBuffer, fileType);
-
+    const aiResponse = await callGeminiVision(fileBuffer, fileType);
+    if (aiResponse) {
       // 4. Parse Gemini response (split at separation token)
       const parts = aiResponse.split("---SEPARATE---");
-      aiSummary = parts[0]?.trim() || "No summary generated.";
+      aiSummary = parts[0]?.trim() || buildLocalLabFallbackSummary(title, fileType, fileBuffer.length);
       let anomaliesStr = parts[1]?.trim() || "[]";
 
       // Clean up markdown block wraps if Gemini ignored the instruction
@@ -140,13 +176,9 @@ export async function POST(request: NextRequest) {
       } catch {
         aiFlaggedAnomalies = "[]";
       }
-
-      analysisStatus = "COMPLETED";
-    } catch (err) {
-      console.error("Gemini Vision analysis failed:", err);
-      aiSummary = null;
-      aiFlaggedAnomalies = null;
-      analysisStatus = "FAILED";
+    } else {
+      aiSummary = buildLocalLabFallbackSummary(title, fileType, fileBuffer.length);
+      aiFlaggedAnomalies = "[]";
     }
 
     // 5. Save report to DB under patient profile

@@ -10,6 +10,11 @@
   --border-color: #E6E4DC;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   color: #1F2922;
   background-color: #FAF9F5;
