@@ -34,8 +34,23 @@ export default async function DoctorPatientVaccinesPage({ params }: PageProps) {
     );
   }
 
-  // 2. Perform Access Control Check
-  const isAuthorized = await canDoctorAccessPatient(doctor.id, patientId);
+  // 2. Perform Access Control Check (direct or via guardian connection)
+  let isAuthorized = await canDoctorAccessPatient(doctor.id, patientId);
+  if (!isAuthorized) {
+    const target = await prisma.patientProfile.findUnique({
+      where: { id: patientId },
+      select: { guardianUserId: true },
+    });
+    if (target?.guardianUserId) {
+      const guardianProfile = await prisma.patientProfile.findUnique({
+        where: { userId: target.guardianUserId },
+        select: { id: true },
+      });
+      if (guardianProfile) {
+        isAuthorized = await canDoctorAccessPatient(doctor.id, guardianProfile.id);
+      }
+    }
+  }
 
   if (!isAuthorized) {
     return (

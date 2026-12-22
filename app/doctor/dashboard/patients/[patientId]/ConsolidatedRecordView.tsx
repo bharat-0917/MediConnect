@@ -15,6 +15,7 @@ import {
   History
 } from "lucide-react";
 import PatientMedicalRecordSection, { MedicalRecordItem } from "./PatientMedicalRecordSection";
+import VaccinesTabPanel, { DependentVaccineGroup } from "@/components/VaccinesTabPanel";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -115,6 +116,7 @@ interface ConsolidatedRecordViewProps {
   symptomSessions: SymptomSessionRow[];
   metrics: MetricRow[];
   vaccines: VaccineRow[];
+  dependents?: DependentVaccineGroup[];
   medicalRecords?: MedicalRecordItem[];
 }
 
@@ -126,6 +128,7 @@ export default function ConsolidatedRecordView({
   symptomSessions,
   metrics,
   vaccines,
+  dependents = [],
   medicalRecords = [],
 }: ConsolidatedRecordViewProps) {
   const [activeTab, setActiveTab] = useState<
@@ -200,7 +203,9 @@ export default function ConsolidatedRecordView({
             { id: "labs", label: "Lab Reports", icon: FileText },
             { id: "symptoms", label: "Symptom Triage", icon: Brain },
             { id: "vitals", label: "Vitals & Trends", icon: Activity },
-            ...(isChild ? [{ id: "vaccines", label: "Vaccines", icon: ShieldCheck }] : []),
+            ...(isChild || dependents.length > 0 || vaccines.length > 0
+              ? [{ id: "vaccines", label: "Vaccines", icon: ShieldCheck }]
+              : []),
           ].map((tab) => {
             const IconComp = tab.icon;
             const isActive = activeTab === tab.id;
@@ -704,57 +709,13 @@ export default function ConsolidatedRecordView({
           )}
 
           {/* VACCINES TAB */}
-          {activeTab === "vaccines" && isChild && (
-            <div className="space-y-6">
-              <div className="flex items-center gap-2 mb-4">
-                <ShieldCheck className="w-5 h-5 text-[#042618]" />
-                <h3 className="text-base font-bold text-[#042618]">Universal Immunization Schedule (UIP)</h3>
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-6">
-                {vaccines.map((v) => {
-                  const isCompleted = v.administeredDate !== null;
-                  return (
-                    <div
-                      key={v.id}
-                      className={`p-5 rounded-3xl border transition-all ${
-                        isCompleted
-                          ? "bg-[#E0F2E7]/40 border-[#C1E5D0]"
-                          : "bg-white border-stone-200/80 shadow-warm-sm"
-                      }`}
-                    >
-                      <div className="flex justify-between items-start gap-4">
-                        <div>
-                          <h4
-                            className={`font-bold text-xs ${
-                              isCompleted ? "text-stone-500 line-through" : "text-stone-900"
-                            }`}
-                          >
-                            {v.vaccineName}
-                          </h4>
-                          <span className="text-[10px] px-2.5 py-0.5 bg-stone-100 text-stone-700 rounded-full font-bold inline-block mt-2">
-                            Dose {v.doseNumber}
-                          </span>
-                        </div>
-                        <div className="text-right text-[11px] text-stone-500 space-y-0.5">
-                          {isCompleted ? (
-                            <>
-                              <div className="font-bold text-[#042618]">
-                                Administered:{" "}
-                                {new Date(v.administeredDate!).toLocaleDateString()}
-                              </div>
-                              <div>By: {v.administeredBy || "Verified Clinic"}</div>
-                            </>
-                          ) : (
-                            <div>Scheduled: {new Date(v.scheduledDate).toLocaleDateString()}</div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+          {activeTab === "vaccines" && (isChild || dependents.length > 0 || vaccines.length > 0) && (
+            <VaccinesTabPanel
+              patientId={patient.id}
+              patientName={patient.user.name || "Patient"}
+              ownVaccines={vaccines}
+              dependents={dependents}
+            />
           )}
         </div>
       </div>

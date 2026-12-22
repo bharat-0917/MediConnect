@@ -136,6 +136,14 @@ export default async function DoctorConsolidatedPatientRecordPage({ params }: Pa
     orderBy: { scheduledDate: "asc" },
   });
 
+  const dependents = await prisma.patientProfile.findMany({
+    where: { guardianUserId: patient.userId },
+    include: {
+      user: { select: { name: true } },
+      vaccines: { orderBy: { scheduledDate: "asc" } },
+    },
+  });
+
   const medicalRecords = await prisma.medicalRecord.findMany({
     where: { patientId },
     include: {
@@ -161,6 +169,7 @@ export default async function DoctorConsolidatedPatientRecordPage({ params }: Pa
       symptomSessions={symptomSessions}
       metrics={metrics}
       vaccines={vaccines}
+      dependents={dependents}
       medicalRecords={medicalRecords}
     />
   );

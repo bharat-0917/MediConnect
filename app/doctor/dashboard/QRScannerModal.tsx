@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { X, QrCode, ScanLine, AlertCircle, Loader2, User, Calendar, Pill, FileText, Activity, ShieldCheck, Brain, FileCheck, History } from "lucide-react";
+import { X, QrCode, ScanLine, AlertCircle, Loader2, User, Calendar, Pill, FileText, ShieldCheck, Brain, History } from "lucide-react";
 import Link from "next/link";
 import PatientMedicalRecordSection, { MedicalRecordItem } from "./patients/[patientId]/PatientMedicalRecordSection";
+import VaccinesTabPanel, { DependentVaccineGroup } from "@/components/VaccinesTabPanel";
 
 /* ─────────────────────────────────────────────────────── */
 /*  Types (mirrors ConsolidatedRecordView shapes)          */
@@ -55,6 +56,7 @@ interface ScanResult {
   symptomSessions: SymptomSessionRow[];
   metrics: MetricRow[];
   vaccines: VaccineRow[];
+  dependents?: DependentVaccineGroup[];
   medicalRecords?: MedicalRecordItem[];
 }
 
@@ -71,7 +73,7 @@ export default function QRScannerModal({ onClose }: QRScannerModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
-  const [activeTab, setActiveTab] = useState<"profile" | "medical-history" | "appointments" | "prescriptions" | "labs" | "symptoms">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "medical-history" | "appointments" | "prescriptions" | "labs" | "symptoms" | "vaccines">("profile");
   const [cameraReady, setCameraReady] = useState(false);
   const scannerRef = useRef<unknown>(null);
   const scannerDivId = "qr-scanner-container";
@@ -211,6 +213,7 @@ export default function QRScannerModal({ onClose }: QRScannerModalProps) {
                   { id: "prescriptions", label: "Prescriptions", icon: Pill },
                   { id: "labs", label: "Lab Reports", icon: FileText },
                   { id: "symptoms", label: "Symptom Triage", icon: Brain },
+                  { id: "vaccines", label: "Vaccines", icon: ShieldCheck },
                 ].map((tab) => {
                   const IconComp = tab.icon;
                   const isActive = activeTab === tab.id;
@@ -397,6 +400,15 @@ export default function QRScannerModal({ onClose }: QRScannerModalProps) {
                     ))
                   )}
                 </div>
+              )}
+
+              {activeTab === "vaccines" && (
+                <VaccinesTabPanel
+                  patientId={scanResult.patient.id}
+                  patientName={scanResult.patient.user.name || "Patient"}
+                  ownVaccines={scanResult.vaccines}
+                  dependents={scanResult.dependents || []}
+                />
               )}
             </div>
           ) : (

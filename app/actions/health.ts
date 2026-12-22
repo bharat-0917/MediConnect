@@ -192,14 +192,26 @@ export async function administerVaccine(
 
     const vaccineRecord = await prisma.vaccineRecord.findUnique({
       where: { id: vaccineRecordId },
+      include: {
+        patient: { select: { guardianUserId: true } },
+      },
     });
 
     if (!vaccineRecord) {
       return { success: false, error: "Vaccine record not found" };
     }
 
-    // Check doctor-patient connection security gate
-    const isAuthorized = await canDoctorAccessPatient(doctor.id, vaccineRecord.patientId);
+    // Check doctor-patient connection security gate (direct or via guardian)
+    let isAuthorized = await canDoctorAccessPatient(doctor.id, vaccineRecord.patientId);
+    if (!isAuthorized && vaccineRecord.patient.guardianUserId) {
+      const guardianProfile = await prisma.patientProfile.findUnique({
+        where: { userId: vaccineRecord.patient.guardianUserId },
+        select: { id: true },
+      });
+      if (guardianProfile) {
+        isAuthorized = await canDoctorAccessPatient(doctor.id, guardianProfile.id);
+      }
+    }
     if (!isAuthorized) {
       return { success: false, error: "Unauthorized access: no active doctor-patient connection" };
     }

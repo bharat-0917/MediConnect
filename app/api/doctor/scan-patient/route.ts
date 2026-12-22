@@ -59,8 +59,8 @@ export async function GET(req: NextRequest) {
     },
   });
 
-  // Fetch all clinical data
-  const [appointments, prescriptions, labReports, symptomSessions, metrics, vaccines, medicalRecords] =
+  // Fetch all clinical data (including any dependent children's vaccine schedules)
+  const [appointments, prescriptions, labReports, symptomSessions, metrics, vaccines, medicalRecords, dependents] =
     await Promise.all([
       prisma.appointment.findMany({
         where: { patientId: patient.id },
@@ -105,6 +105,13 @@ export async function GET(req: NextRequest) {
         },
         orderBy: { dateOccurred: "desc" },
       }),
+      prisma.patientProfile.findMany({
+        where: { guardianUserId: patient.userId },
+        include: {
+          user: { select: { name: true } },
+          vaccines: { orderBy: { scheduledDate: "asc" } },
+        },
+      }),
     ]);
 
   return NextResponse.json({
@@ -115,6 +122,7 @@ export async function GET(req: NextRequest) {
     symptomSessions,
     metrics,
     vaccines,
+    dependents,
     medicalRecords: medicalRecords || [],
   });
 }
